@@ -17,6 +17,7 @@ import { Confirm } from './components/ui/Confirm'
 import { Toasts } from './components/ui/Toasts'
 import { TomatoLogo } from './components/TomatoLogo'
 import { seedIfEmpty, seedSampleRecipeIfEmpty } from './lib/seed'
+import { seedFromBundledBackup } from './lib/preseed'
 import { DEFAULT_SETTINGS } from './db/database'
 import { FAVORITES_ID, HEALTHY_ID } from './lib/nav'
 
@@ -121,6 +122,9 @@ export default function App() {
     let cancelled = false
     ;(async () => {
       await init()
+      // A fresh install starts with the library bundled inside the app; the
+      // starter categories below only fill in if that seed is missing.
+      await seedFromBundledBackup()
       await seedIfEmpty(DEFAULT_SETTINGS.defaultColorSet)
       await seedSampleRecipeIfEmpty()
       if (cancelled) return

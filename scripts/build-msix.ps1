@@ -22,9 +22,12 @@
 #               uploaded unsigned and Microsoft re-signs them.
 #
 # Usage:
-#   pwsh scripts/build-msix.ps1 -Register
-#   pwsh scripts/build-msix.ps1 -Package
-#   pwsh scripts/build-msix.ps1 -Package -Sign
+#   powershell scripts/build-msix.ps1 -Register
+#   powershell scripts/build-msix.ps1 -Package
+#   powershell scripts/build-msix.ps1 -Package -Sign
+#
+# Windows PowerShell 5.1 is what -Register needs, because Add-AppxPackage only
+# exists in the Appx module there. The script itself runs under pwsh too.
 #
 # Run on Windows, after `npx tauri build` has produced the release binary.
 
@@ -114,6 +117,18 @@ if ($Package -and [string]::IsNullOrWhiteSpace($makeAppxExe)) {
 
 # --- stage -----------------------------------------------------------------
 
+# A package registered from the staging folder keeps a lock on its files, and
+# Windows refuses to remove a folder that holds a running package's contents.
+# So a second run after a -Register test fails on the very first step, with a
+# permission error that looks like a build problem. Remove the registration
+# first; it is a development registration of this very folder, so nothing is
+# lost by taking it down.
+$registeredFromStaging = Get-AppxPackage | Where-Object { $_.InstallLocation -eq $staging }
+if ($registeredFromStaging) {
+  Write-Host "Removing the package registered from the staging folder, so it can be re-staged."
+  $registeredFromStaging | Remove-AppxPackage
+}
+
 if (Test-Path $staging) { Remove-Item $staging -Recurse -Force }
 New-Item -ItemType Directory -Path $staging -Force | Out-Null
 
@@ -127,8 +142,29 @@ Copy-Item $binary (Join-Path $staging "recipist.exe")
 # Debug symbols are deliberately excluded. They serve no purpose in a shipped
 # package, and a release build does emit a .pdb next to the binary.
 Get-ChildItem (Split-Path $binary) -File |
-  Where-Object { $_.Extension -in ".dll", ".json" -and $_.Name -ne "recipist.exe" } |
+  Where-Object { $_.Extension -in ".dll" -and $_.Name -ne "recipist.exe" } |
   ForEach-Object { Copy-Item $_.FullName $staging }
+
+# Bundled resources are declared in tauri.conf.json under bundle.resources and
+# read at runtime from the resource directory. On Windows the resource directory
+# is the directory that contains the executable, so copy each configured resource
+# target directly into the staging root.
+$bundle = Get-Content (Join-Path $srcTauri "tauri.conf.json") -Raw | ConvertFrom-Json
+$resources = $bundle.bundle.resources
+if ($resources) {
+  foreach ($source in $resources.PSObject.Properties.Name) {
+    $target = $resources.$source
+    $sourcePath = Join-Path $srcTauri $source
+    $targetPath = Join-Path $staging $target
+    if (-not (Test-Path $sourcePath)) {
+      Write-Warning "Configured resource not found: $sourcePath"
+      continue
+    }
+    New-Item -ItemType Directory -Path (Split-Path $targetPath) -Force | Out-Null
+    Copy-Item $sourcePath $targetPath -Force
+    Write-Host "Copied resource $source -> $target"
+  }
+}
 
 # --- assets ----------------------------------------------------------------
 

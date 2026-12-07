@@ -264,4 +264,5 @@ export interface BackupFile {
   eventShoppingItems?: EventShoppingItem[]
   eventIngredientChecks?: EventIngredientCheck[]
   eventTodos?: EventTodo[]
+  recipeOrders?: RecipeOrder[]
 }

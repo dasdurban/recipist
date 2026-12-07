@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "The Recipe App",
   "mainBinaryName": "recipist",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "identifier": "com.recipist.app",
   "build": {
     "frontendDist": "../dist",
@@ -49,6 +49,9 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "resources": {
+      "resources/preseed.json": "preseed.json"
+    },
     "icon": [
       "icons/32x32.png",
       "icons/64x64.png",
