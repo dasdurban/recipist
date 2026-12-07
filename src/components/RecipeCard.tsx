@@ -75,8 +75,10 @@ export function RecipeCard({ recipe, color }: { recipe: Recipe; color: string })
                       : recipe.nutrition.rating === 'good'
                         ? '#65a30d'
                         : recipe.nutrition.rating === 'fair'
-                          ? '#d97706'
-                          : '#e11d48',
+                          ? '#ffd800'
+                          : recipe.nutrition.rating === 'indulgent'
+                            ? '#ea580c'
+                            : '#dc2626',
                 }}
               />
               {Math.round(recipe.nutrition.calories / (recipe.servings || 1))} kcal

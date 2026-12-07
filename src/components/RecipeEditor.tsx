@@ -46,8 +46,8 @@ export function RecipeEditor({
   const hex = category ? colorFor(category.colorName, category.colorSet) : allRecipesColor(settings)
 
   const nutrition = useMemo(
-    () => estimateNutrition(draft.ingredients, draft.servings),
-    [draft.ingredients, draft.servings],
+    () => estimateNutrition(draft.ingredients, draft.servings, draft.title),
+    [draft.ingredients, draft.servings, draft.title],
   )
 
   function patch(next: Partial<Recipe>) {
@@ -113,7 +113,7 @@ export function RecipeEditor({
         categoryIds,
         ingredients,
         instructions,
-        nutrition: estimateNutrition(ingredients, draft.servings),
+        nutrition: estimateNutrition(ingredients, draft.servings, draft.title),
       }
       await saveRecipe(final)
       toast('Recipe saved.', 'success')

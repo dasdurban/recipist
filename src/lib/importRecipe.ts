@@ -317,6 +317,6 @@ export function toRecipe(imported: ImportedRecipe, categoryIds: string[]): Recip
     createdAt: now,
     updatedAt: now,
   }
-  recipe.nutrition = estimateNutrition(ingredients, recipe.servings)
+  recipe.nutrition = estimateNutrition(ingredients, recipe.servings, recipe.title)
   return recipe
 }

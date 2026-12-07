@@ -31,6 +31,9 @@ const UNICODE_FRACTIONS: Record<string, number> = {
 function expandFractions(text: string): string {
   let out = text
   for (const [glyph, value] of Object.entries(UNICODE_FRACTIONS)) {
+    // "1¾" must become "1.75", not "1 0.75".
+    const mixed = new RegExp(`(\\d+)\\s*${escapeRegExp(glyph)}`, 'g')
+    out = out.replace(mixed, (_match: string, whole: string) => String(Number(whole) + value))
     out = out.replaceAll(glyph, ` ${value} `)
   }
   return out
@@ -43,6 +46,14 @@ const NOISE_WORDS = new Set([
   'uncooked', 'raw', 'organic', 'extra', 'virgin', 'to', 'taste', 'as', 'needed',
   'optional', 'plus', 'more', 'for', 'serving', 'garnish', 'divided', 'about', 'roughly',
   'good', 'quality', 'cold', 'warm', 'room', 'temperature', 'finely', 'thinly', 'roughly',
+  'of', 'a', 'an', 'pinch', 'dash', 'handful', 'sprig', 'sprigs',
+])
+
+/** One-word keys too generic to match in the middle of an ingredient name. */
+const NUTRITION_GENERIC_KEYS = new Set([
+  'oil', 'water', 'salt', 'sugar', 'flour', 'butter', 'cheese', 'milk', 'cream',
+  'stock', 'broth', 'wine', 'sauce', 'juice', 'egg', 'bread', 'rice', 'pasta',
+  'chocolate', 'pepper',
 ])
 
 export function normalizeName(text: string): string {
@@ -91,19 +102,72 @@ export function findFood(name: string): FoodItem | null {
   for (const entry of entries) {
     if (cleaned === entry.key) return entry.food
   }
-  for (const entry of entries) {
-    const re = new RegExp(`(^|\\s)${escapeRegExp(entry.key)}(\\s|$)`)
-    if (re.test(cleaned)) return entry.food
-  }
-  // try singular fallbacks for a couple of trailing chars
+  // try singular exact before the contains pass: otherwise "chicken breasts"
+  // matches the shorter "chicken" entry first and treats four breasts as four
+  // whole birds.
   const singular = cleaned.replace(/ies$/, 'y').replace(/(es|s)$/, '')
   if (singular !== cleaned) {
     for (const entry of entries) {
-      const re = new RegExp(`(^|\\s)${escapeRegExp(entry.key)}(\\s|$)`)
-      if (re.test(singular)) return entry.food
+      if (singular === entry.key) return entry.food
     }
   }
-  return null
+  const tokenSingular = cleaned
+    .split(/\s+/)
+    .map((word) => {
+      if (word.length <= 3) return word
+      return word.replace(/ies$/, 'y').replace(/(es|s)$/, '')
+    })
+    .join(' ')
+
+  const phrases = [...new Set([cleaned, singular, tokenSingular].filter(Boolean))]
+  const generic = new Set(NUTRITION_GENERIC_KEYS)
+  const matches: Array<{
+    food: FoodItem
+    length: number
+    position: number
+    atStart: boolean
+    generic: boolean
+  }> = []
+
+  for (const entry of entries) {
+    const isGeneric = generic.has(entry.key)
+    const re = new RegExp(`(?<!\\S)${escapeRegExp(entry.key)}(?!\\S)`)
+
+    for (const phrase of phrases) {
+      const position = phrase.search(re)
+      if (position === -1) continue
+      const atStart = position === 0
+      const atEnd = position + entry.key.length >= phrase.length
+      const before = phrase.slice(0, position)
+
+      // Generic words such as "oil" only count at the start or as the head
+      // noun, and not after a preposition ("anchovies in oil").
+      if (isGeneric) {
+        const afterPreposition = /\b(?:in|with|of|for|on|into|from)\s*$/i.test(before)
+        if (!atStart && (!atEnd || afterPreposition)) continue
+      }
+
+      matches.push({
+        food: entry.food,
+        length: entry.key.length,
+        position,
+        atStart,
+        generic: isGeneric,
+      })
+    }
+  }
+
+  if (matches.length === 0) return null
+
+  matches.sort((a, b) => {
+    if (a.generic !== b.generic) return a.generic ? 1 : -1
+    if (a.length !== b.length) return b.length - a.length
+    if (a.atStart !== b.atStart) return a.atStart ? -1 : 1
+    // "chicken sausages": both keys are one word; the head noun is last.
+    return b.position - a.position
+  })
+
+  return matches[0].food
 }
 
 function escapeRegExp(s: string): string {
@@ -118,6 +182,8 @@ export interface ParsedIngredient {
   name: string
   /** grams declared in parentheses, e.g. "2 (14.5 oz) cans" */
   declaredGrams?: number
+  /** the declared weight is per item, not the total */
+  declaredPerUnit?: boolean
   /** number of cans/packages described by the size in parentheses */
   packageCount?: number
 }
@@ -136,15 +202,31 @@ const UNIT_ALIASES: Record<string, string> = {
 }
 
 export function parseIngredient(raw: string): ParsedIngredient {
-  const text = expandFractions(raw.replace(/\u00a0/g, ' ')).trim()
+  const text = expandFractions(raw.replace(/\u00a0/g, ' '))
+    .replace(
+      /(\d+)\s*-\s*(\d+)\s*\/\s*(\d+)/g,
+      (_match: string, whole: string, numerator: string, denominator: string) =>
+        String(Number(whole) + Number(numerator) / Math.max(1, Number(denominator))),
+    )
+    .replace(
+      /(\d)\s*-\s*(oz|ounce|ounces|g|gram|grams|kg|lb|pounds?|ml|l|tsp|teaspoons?|tbsp|tablespoons?|cups?)\b/gi,
+      '$1 $2',
+    )
+    .trim()
   let working = text
   let declaredGrams: number | undefined
+  let declaredPerUnit = false
   let packageCount: number | undefined
 
   // capture a size hint like "(14.5 oz)" or "(400 g)"
   const parenMatch = working.match(/\(([^)]*)\)/)
   if (parenMatch) {
-    const inner = parenMatch[1]
+    declaredPerUnit = /^\s*\d+\s*\(/.test(working)
+    const inner = parenMatch[1].replace(
+      /(\d+)\s*\/\s*(\d+)/g,
+      (_match: string, numerator: string, denominator: string) =>
+        String(Number(numerator) / Math.max(1, Number(denominator))),
+    )
     const size = inner.match(/(\d*\.?\d+)\s*(oz|ounce|ounces|g|gram|grams|kg|lb|pound|pounds|ml|l)\b/i)
     if (size) {
       const q = parseFloat(size[1])
@@ -180,10 +262,40 @@ export function parseIngredient(raw: string): ParsedIngredient {
     const second = qtyMatch[3] ? parseFloat(qtyMatch[3]) : undefined
     quantity = second !== undefined ? (first + second) / 2 : first
     working = working.slice(qtyMatch[0].length).trim()
+
+    const toRange = working.match(/^to\s+(\d*\.?\d+)\s*(.*)$/i)
+    if (toRange) {
+      quantity = (quantity + parseFloat(toRange[1])) / 2
+      working = toRange[2].trim()
+    }
   }
 
   // unit
   let unit: string | undefined
+
+  // "1 litre/quart oil": two equivalent units without a number. Keep the
+  // first when both are real units.
+  const unitPair = working.match(/^([a-zA-Z.]+)\s*\/\s*([a-zA-Z.]+)(?:\s+|$)/)
+  if (unitPair) {
+    const first = (UNIT_ALIASES[unitPair[1].toLowerCase().replace(/\.$/, '')] ?? unitPair[1].toLowerCase().replace(/\.$/, ''))
+    const second = (UNIT_ALIASES[unitPair[2].toLowerCase().replace(/\.$/, '')] ?? unitPair[2].toLowerCase().replace(/\.$/, ''))
+    const isUnit = (value: string) => Boolean(VOLUME_ML[value] || WEIGHT_G[value] || COUNT_UNITS.has(value))
+    if (isUnit(first) && isUnit(second)) {
+      working = `${unitPair[1]} ${working.slice(unitPair[0].length).trimStart()}`
+    }
+  }
+
+  // "400g/14oz", "250ml/1 cup": keep the first unit and discard the
+  // parenthetical equivalent.
+  const slashUnit = working.match(/^([a-zA-Z.]+)\s*\/\s*\d*\.?\d+\s*[a-zA-Z]+(?:\s+|$)/)
+  if (slashUnit) {
+    const candidate = slashUnit[1].toLowerCase().replace(/\.$/, '')
+    const normalized = UNIT_ALIASES[candidate] ?? candidate
+    if (VOLUME_ML[normalized] || WEIGHT_G[normalized] || COUNT_UNITS.has(normalized)) {
+      working = `${slashUnit[1]} ${working.slice(slashUnit[0].length).trimStart()}`
+    }
+  }
+
   const words = working.split(/\s+/)
   for (let take = 2; take >= 1; take--) {
     const candidate = words.slice(0, take).join(' ').toLowerCase().replace(/\.$/, '')
@@ -209,6 +321,7 @@ export function parseIngredient(raw: string): ParsedIngredient {
     unit,
     name: working.replace(/\s+/g, ' ').replace(/^[,;-]\s*/, '').trim() || raw.trim(),
     declaredGrams,
+    declaredPerUnit,
     packageCount,
   }
 }
@@ -229,8 +342,27 @@ export function ingredientFromRaw(raw: string, section?: string): Ingredient {
 
 function gramsFor(food: FoodItem, quantity: number, unit?: string, parsed?: ParsedIngredient): number {
   // Package with a declared size, e.g. "2 (14.5 oz) cans"
-  if (parsed?.declaredGrams && unit && (unit === 'can' || unit === 'cans' || unit === 'jar' || unit === 'jars' || unit === 'package' || unit === 'packages' || unit === 'pkg')) {
-    return quantity * parsed.declaredGrams
+  if (parsed?.declaredGrams) {
+    const declared = parsed.declaredGrams
+
+    if (
+      unit &&
+      (unit === 'can' || unit === 'cans' || unit === 'jar' || unit === 'jars' || unit === 'package' || unit === 'packages' || unit === 'pkg')
+    ) {
+      return quantity * declared
+    }
+
+    // "2 (8-oz.) blocks" / "7 (31g) chiles": the stated weight is per item.
+    let total = declared
+    if (parsed.declaredPerUnit && (!unit || COUNT_UNITS.has(unit))) {
+      total = quantity * declared
+    }
+
+    // "1 (10- to 12-pound) turkey": the bird weight includes bone and skin.
+    if ((food.name === 'turkey' || food.name === 'chicken') && total > 2000) {
+      return total * 0.55
+    }
+    return total
   }
 
   if (unit && WEIGHT_G[unit]) return quantity * WEIGHT_G[unit]
@@ -257,33 +389,47 @@ function gramsFor(food: FoodItem, quantity: number, unit?: string, parsed?: Pars
 
 // ------------------------------------------------------------------ estimate
 
-export function nutritionForIngredient(ingredient: Ingredient): { food: FoodItem; grams: number } | null {
+const FRYING_OIL_ABSORPTION = 0.1
+
+export function nutritionForIngredient(ingredient: Ingredient): { food: FoodItem; grams: number; fried: boolean } | null {
   const food = findFood(ingredient.name || ingredient.raw)
   if (!food) return null
   const parsed = parseIngredient(ingredient.raw)
   const quantity = ingredient.quantity ?? parsed.quantity
   const unit = ingredient.unit ?? parsed.unit
+  const isOil = food.name.toLowerCase().includes('oil')
+  const isFrying = /\b(?:for\s+(?:deep[- ]?)?frying|deep[- ]?fry(?:ing)?)\b/i.test(ingredient.raw)
 
   let grams: number
   if (quantity === undefined) {
-    // "salt and pepper to taste", "oil for frying": real recipes rarely mean a
-    // full 100 g, so use a sensible small default instead of guessing big.
-    if (food.groups?.includes('seasoning')) grams = 1
+    // "oil for frying" with no amount is a shallow pan or a splash, not 15 g.
+    if (isOil && isFrying) grams = 50
+    else if (food.groups?.includes('seasoning')) grams = 1
     else if (food.piece) grams = food.piece
     else grams = 15
   } else {
     grams = gramsFor(food, quantity, unit, parsed)
   }
 
+  // Most of a deep-frying vat is discarded; count a conservative share of a
+  // large "for frying" quantity, or of an obvious vat-sized amount.
+  const originalGrams = grams
+  const fried = isOil && (isFrying || originalGrams > 500)
+
+  if (fried && grams > 100) {
+    grams *= FRYING_OIL_ABSORPTION
+  }
+
   if (!Number.isFinite(grams) || grams <= 0) return null
-  return { food, grams }
+  return { food, grams, fried }
 }
 
 export function healthRating(score: number): NutritionEstimate['rating'] {
-  if (score >= 78) return 'excellent'
-  if (score >= 58) return 'good'
-  if (score >= 38) return 'fair'
-  return 'poor'
+  if (score >= 80) return 'excellent'
+  if (score >= 60) return 'good'
+  if (score >= 45) return 'fair'
+  if (score >= 30) return 'indulgent'
+  return 'unhealthy'
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
@@ -332,6 +478,7 @@ function scoreNutrition(
 export function estimateNutrition(
   ingredients: Ingredient[],
   servings?: number,
+  title = '',
 ): NutritionEstimate {
   let cal = 0
   let protein = 0
@@ -341,14 +488,21 @@ export function estimateNutrition(
   let sugar = 0
   let sodium = 0
   let matched = 0
+  let fried = false
   const groupsWeight: Record<string, number> = {}
 
   for (const ingredient of ingredients) {
+    if (/\b(?:french fries|frozen fries|frozen french fries)\b/i.test(ingredient.raw)) fried = true
+
     const result = nutritionForIngredient(ingredient)
     if (!result) continue
     const { food, grams } = result
     matched++
     const k = grams / 100
+
+    if (result.fried) fried = true
+
+
     cal += food.kcal * k
     protein += food.protein * k
     carbs += food.carbs * k
@@ -359,6 +513,11 @@ export function estimateNutrition(
     if (food.groups) {
       for (const g of food.groups) groupsWeight[g] = (groupsWeight[g] ?? 0) + grams
     }
+  }
+
+
+  if (title && /\b(?:fried|deep[- ]?fried)\b/i.test(title) && !/\b(?:stir[- ]?fried?|pan[- ]?fried?)\b/i.test(title)) {
+    fried = true
   }
 
   const perServings = servings && servings > 0 ? servings : 1
@@ -372,7 +531,20 @@ export function estimateNutrition(
     sodium: sodium / perServings,
   }
 
-  const score = matched > 0 ? scoreNutrition(per, groupsWeight) : 50
+  const rawScore = matched > 0 ? scoreNutrition(per, groupsWeight) : 50
+  const total = ingredients.length
+  let score = rawScore
+
+  // A score built from a small part of the ingredient list should not look as
+  // certain as one built from all of it.
+  if (matched > 0 && total > 0) {
+    const confidence = 0.5 + 0.5 * Math.min(1, matched / total)
+    score = Math.round(Math.max(0, Math.min(100, 50 + (rawScore - 50) * confidence)))
+  }
+
+  // Deep-fried food gets an explicit penalty; nutrient density alone can
+  // otherwise make fries or fried chicken look better than they are.
+  if (fried) score = Math.max(0, score - 12)
 
   return {
     calories: Math.round(cal),
