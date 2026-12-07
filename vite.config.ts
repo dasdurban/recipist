@@ -17,6 +17,11 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      // Registration is done by hand in src/main.tsx, so the desktop build can
+      // leave it out. Injected script tags run whatever the build is, and a
+      // service worker inside the desktop app caches the bundle and then keeps
+      // serving it after an app update (see lib/pwa).
+      injectRegister: null,
       includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'icons/*.png'],
       manifest: {
         name: 'The Recipe App',
@@ -55,5 +60,12 @@ export default defineConfig({
   server: {
     port: 5173,
     host: true,
+    watch: {
+      // The Tauri build writes thousands of .dll/.pdb files into
+      // src-tauri/target while the dev server is running. Watching them
+      // crashes the watcher with EBUSY on Windows (locked files), so the
+      // Rust build directory is kept out of the watch set.
+      ignored: ['**/src-tauri/target/**', '**/src-tauri/gen/**'],
+    },
   },
 })

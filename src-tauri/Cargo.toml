@@ -1,6 +1,6 @@
 [package]
 name = "recipist"
-version = "0.3.2"
+version = "0.3.3"
 description = "A personal recipe organiser"
 authors = ["Victor <dasleveille@gmail.com>"]
 license = ""

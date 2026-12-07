@@ -135,6 +135,83 @@ export interface EventTodo {
   createdAt: number
 }
 
+/** A weekly meal plan: a named plan anchored to a Monday. */
+export interface MealPlan {
+  id: string
+  name: string
+  /** ISO date (yyyy-mm-dd) of the Monday the plan starts on. */
+  weekStart: string
+  createdAt: number
+  updatedAt: number
+}
+
+/** A recipe assigned to one slot of one day of a meal plan. */
+export interface MealPlanEntry {
+  id: string
+  mealPlanId: string
+  recipeId: string
+  /** 0..6, Monday..Sunday */
+  day: number
+  /** breakfast | lunch | dinner | snack */
+  slot: MealSlot
+  addedAt: number
+}
+
+export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack'
+
+/** One row of a meal plan's shopping list (auto + manual), same shape as an event's. */
+export interface MealPlanShoppingItem {
+  id: string
+  mealPlanId: string
+  key: string
+  name: string
+  quantity?: number
+  unit?: string
+  raw?: string
+  manual: boolean
+  checked: boolean
+  createdAt: number
+}
+
+/** Pantry flag for one auto ingredient of a meal plan. */
+export interface MealPlanIngredientCheck {
+  id: string
+  mealPlanId: string
+  key: string
+  pantry: boolean
+}
+
+/** A to-do item of a meal plan. */
+export interface MealPlanTodo {
+  id: string
+  mealPlanId: string
+  text: string
+  checked: boolean
+  createdAt: number
+}
+
+/** A reusable meal-plan template: recipes by day/slot, plus to-dos. */
+export interface MealPlanTemplate {
+  id: string
+  name: string
+  createdAt: number
+}
+
+export interface MealPlanTemplateEntry {
+  id: string
+  templateId: string
+  recipeId: string
+  /** 0..6, Monday..Sunday */
+  day: number
+  slot: MealSlot
+}
+
+export interface MealPlanTemplateTodo {
+  id: string
+  templateId: string
+  text: string
+}
+
 /**
  * A saved position for one recipe inside one view.
  *
@@ -233,8 +310,15 @@ export interface Settings {
   /** color of the Event planner title box */
   plannerColorName: ColorName
   plannerColorSet: ColorSet
+  /** color of the Meal planner title box */
+  mealPlannerColorName: ColorName
+  mealPlannerColorSet: ColorSet
   /** how the events are laid out on the Event planner page */
   plannerView: PlannerView
+  /** last event the user opened, restored when the planner is reopened */
+  lastEventId?: string | null
+  /** last meal plan the user opened, restored when the planner is reopened */
+  lastMealPlanId?: string | null
   /** how the shopping lists are laid out on the Shopping lists page */
   shoppingView: ViewMode
   /** show the left nav as a drawer on small screens; on desktop it is docked */
@@ -266,5 +350,15 @@ export interface BackupFile {
   eventShoppingItems?: EventShoppingItem[]
   eventIngredientChecks?: EventIngredientCheck[]
   eventTodos?: EventTodo[]
+  // Saved thumbnail order. Absent from backups made before it was recorded.
   recipeOrders?: RecipeOrder[]
+  // Meal Planner data (optional so older backups still load)
+  mealPlans?: MealPlan[]
+  mealPlanEntries?: MealPlanEntry[]
+  mealPlanShoppingItems?: MealPlanShoppingItem[]
+  mealPlanIngredientChecks?: MealPlanIngredientCheck[]
+  mealPlanTodos?: MealPlanTodo[]
+  mealPlanTemplates?: MealPlanTemplate[]
+  mealPlanTemplateEntries?: MealPlanTemplateEntry[]
+  mealPlanTemplateTodos?: MealPlanTemplateTodo[]
 }

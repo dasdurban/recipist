@@ -26,7 +26,7 @@ function isTauri(): boolean {
  * what a *fresh* install starts with; it must never overwrite what a person has
  * since added, and it must not resurrect recipes they deleted.
  *
- * Returns true when the seed was merged.
+ * Returns true when the seed was applied.
  */
 export async function seedFromBundledBackup(): Promise<boolean> {
   // One-time per database. A build that only shipped the starter categories
@@ -69,6 +69,14 @@ export async function seedFromBundledBackup(): Promise<boolean> {
     eventIngredientChecks,
     eventTodos,
     recipeOrders,
+    mealPlans,
+    mealPlanEntries,
+    mealPlanShoppingItems,
+    mealPlanIngredientChecks,
+    mealPlanTodos,
+    mealPlanTemplates,
+    mealPlanTemplateEntries,
+    mealPlanTemplateTodos,
   ] = await Promise.all([
     missingRows(db.categories, seed.categories),
     missingRows(db.recipes, seed.recipes),
@@ -79,6 +87,14 @@ export async function seedFromBundledBackup(): Promise<boolean> {
     missingRows(db.eventIngredientChecks, seed.eventIngredientChecks),
     missingRows(db.eventTodos, seed.eventTodos),
     missingRows(db.recipeOrders, seed.recipeOrders),
+    missingRows(db.mealPlans, seed.mealPlans),
+    missingRows(db.mealPlanEntries, seed.mealPlanEntries),
+    missingRows(db.mealPlanShoppingItems, seed.mealPlanShoppingItems),
+    missingRows(db.mealPlanIngredientChecks, seed.mealPlanIngredientChecks),
+    missingRows(db.mealPlanTodos, seed.mealPlanTodos),
+    missingRows(db.mealPlanTemplates, seed.mealPlanTemplates),
+    missingRows(db.mealPlanTemplateEntries, seed.mealPlanTemplateEntries),
+    missingRows(db.mealPlanTemplateTodos, seed.mealPlanTemplateTodos),
   ])
 
   await db.transaction(
@@ -94,6 +110,14 @@ export async function seedFromBundledBackup(): Promise<boolean> {
       db.eventIngredientChecks,
       db.eventTodos,
       db.recipeOrders,
+      db.mealPlans,
+      db.mealPlanEntries,
+      db.mealPlanShoppingItems,
+      db.mealPlanIngredientChecks,
+      db.mealPlanTodos,
+      db.mealPlanTemplates,
+      db.mealPlanTemplateEntries,
+      db.mealPlanTemplateTodos,
     ],
     async () => {
       if (categories.length) await db.categories.bulkPut(categories)
@@ -107,6 +131,22 @@ export async function seedFromBundledBackup(): Promise<boolean> {
       }
       if (eventTodos.length) await db.eventTodos.bulkPut(eventTodos)
       if (recipeOrders.length) await db.recipeOrders.bulkPut(recipeOrders)
+      if (mealPlans.length) await db.mealPlans.bulkPut(mealPlans)
+      if (mealPlanEntries.length) await db.mealPlanEntries.bulkPut(mealPlanEntries)
+      if (mealPlanShoppingItems.length) {
+        await db.mealPlanShoppingItems.bulkPut(mealPlanShoppingItems)
+      }
+      if (mealPlanIngredientChecks.length) {
+        await db.mealPlanIngredientChecks.bulkPut(mealPlanIngredientChecks)
+      }
+      if (mealPlanTodos.length) await db.mealPlanTodos.bulkPut(mealPlanTodos)
+      if (mealPlanTemplates.length) await db.mealPlanTemplates.bulkPut(mealPlanTemplates)
+      if (mealPlanTemplateEntries.length) {
+        await db.mealPlanTemplateEntries.bulkPut(mealPlanTemplateEntries)
+      }
+      if (mealPlanTemplateTodos.length) {
+        await db.mealPlanTemplateTodos.bulkPut(mealPlanTemplateTodos)
+      }
 
       // Keep the person's settings; the seed only supplies the library. Mark
       // the merge even when every row already existed, so it runs once.

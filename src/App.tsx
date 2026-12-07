@@ -12,6 +12,7 @@ import { onImportUrl } from './lib/deepLink'
 import { ShoppingListsPage } from './components/ShoppingListsPage'
 import { ShoppingListView } from './components/ShoppingListView'
 import { EventPlannerPage } from './components/EventPlannerPage'
+import { MealPlannerPage } from './components/MealPlannerPage'
 import { SettingsPanel } from './components/SettingsPanel'
 import { Confirm } from './components/ui/Confirm'
 import { Toasts } from './components/ui/Toasts'
@@ -54,6 +55,7 @@ export default function App() {
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
   const [shoppingListsOpen, setShoppingListsOpen] = useState(false)
   const [eventPlannerOpen, setEventPlannerOpen] = useState(false)
+  const [mealPlannerOpen, setMealPlannerOpen] = useState(false)
   const activeShoppingListId = useApp((s) => s.activeShoppingListId)
 
   // one unified back: editor → list detail → lists page → planner → recipe → category → home
@@ -62,6 +64,7 @@ export default function App() {
       activeShoppingListId ||
       shoppingListsOpen ||
       eventPlannerOpen ||
+      mealPlannerOpen ||
       activeRecipeId ||
       activeCategoryId,
   )
@@ -82,6 +85,10 @@ export default function App() {
       setEventPlannerOpen(false) // planner → previous page (category/home)
       return
     }
+    if (mealPlannerOpen) {
+      setMealPlannerOpen(false)
+      return
+    }
     if (activeRecipeId) {
       closeRecipe()
       return
@@ -93,7 +100,11 @@ export default function App() {
 
   // opening a recipe (e.g. from sidebar search) must exit the shopping lists pages
   useEffect(() => {
-    if (activeRecipeId && shoppingListsOpen) setShoppingListsOpen(false)
+    if (activeRecipeId) {
+      if (shoppingListsOpen) setShoppingListsOpen(false)
+      if (eventPlannerOpen) setEventPlannerOpen(false)
+      if (mealPlannerOpen) setMealPlannerOpen(false)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeRecipeId])
 
@@ -121,12 +132,13 @@ export default function App() {
   useEffect(() => {
     let cancelled = false
     ;(async () => {
-      await init()
-      // A fresh install starts with the library bundled inside the app; the
-      // starter categories below only fill in if that seed is missing.
+      // Seeding happens before the store reads anything, so a fresh install
+      // opens straight onto the bundled content. Each step is a no-op once the
+      // database has content, so the order only decides who gets there first.
       await seedFromBundledBackup()
       await seedIfEmpty(DEFAULT_SETTINGS.defaultColorSet)
       await seedSampleRecipeIfEmpty()
+      await init()
       if (cancelled) return
       await refresh()
       // Photos that still point at a website are copied into the app itself, so
@@ -165,6 +177,7 @@ export default function App() {
       setSettingsOpen(false)
       setShoppingListsOpen(false)
       setEventPlannerOpen(false)
+      setMealPlannerOpen(false)
       useApp.getState().setActiveCategory(null)
     }
     window.addEventListener('recipist:home', handler)
@@ -180,6 +193,7 @@ export default function App() {
       setDeleteTarget(null)
       setSettingsOpen(false)
       setEventPlannerOpen(false)
+      setMealPlannerOpen(false)
       setShoppingListsOpen(true)
       useApp.setState({ activeShoppingListId: null }) // keep category/recipe context for back
     }
@@ -196,12 +210,30 @@ export default function App() {
       setDeleteTarget(null)
       setSettingsOpen(false)
       setShoppingListsOpen(false)
+      setMealPlannerOpen(false)
       setEventPlannerOpen(true)
       const eventId = (e as CustomEvent<{ eventId?: string }>).detail?.eventId ?? null
-      useApp.getState().setActiveEvent(eventId)
+      if (eventId) useApp.getState().setActiveEvent(eventId)
     }
     window.addEventListener('recipist:event-planner', handler as EventListener)
     return () => window.removeEventListener('recipist:event-planner', handler as EventListener)
+  }, [])
+
+  // navigate to the meal planner view
+  useEffect(() => {
+    const handler = (e: Event) => {
+      setEditing(null)
+      setCategoryDialog({ open: false, category: null })
+      setDeleteTarget(null)
+      setSettingsOpen(false)
+      setShoppingListsOpen(false)
+      setEventPlannerOpen(false)
+      setMealPlannerOpen(true)
+      const mealPlanId = (e as CustomEvent<{ mealPlanId?: string }>).detail?.mealPlanId ?? null
+      if (mealPlanId) useApp.getState().setActiveMealPlan(mealPlanId)
+    }
+    window.addEventListener('recipist:meal-planner', handler as EventListener)
+    return () => window.removeEventListener('recipist:meal-planner', handler as EventListener)
   }, [])
 
   // open a specific shopping list from the lists page
@@ -210,6 +242,7 @@ export default function App() {
       const customEvent = e as CustomEvent<{ id: string }>
       setShoppingListsOpen(true)
       setEventPlannerOpen(false)
+      setMealPlannerOpen(false)
       setEditing(null)
       setImportOpen(false)
       setCategoryDialog({ open: false, category: null })
@@ -227,6 +260,7 @@ export default function App() {
       const customEvent = e as CustomEvent<{ id: string }>
       setShoppingListsOpen(false)
       setEventPlannerOpen(false)
+      setMealPlannerOpen(false)
       setEditing(null)
       setImportOpen(false)
       setCategoryDialog({ open: false, category: null })
@@ -251,10 +285,10 @@ export default function App() {
   }
 
   return (
-    <div className="h-full flex bg-surface print-shell">
+    <div className="h-full flex bg-surface print-shell overflow-x-hidden max-w-[100vw]">
       <Sidebar />
 
-      <div className="flex-1 min-w-0 flex flex-col h-full print-column">
+      <div className="flex-1 min-w-0 flex flex-col h-full print-column overflow-x-hidden">
         <Header
           canGoBack={canGoBack}
           onBack={goBack}
@@ -269,7 +303,7 @@ export default function App() {
           }
         />
 
-        <main className="flex-1 overflow-y-auto print-area">
+        <main className="flex-1 overflow-y-auto overflow-x-hidden print-area">
           {shoppingListsOpen ? activeShoppingListId ? (
             <ShoppingListView
               list={useApp.getState().shoppingLists.find((l) => l.id === activeShoppingListId)!}
@@ -281,6 +315,8 @@ export default function App() {
             <ShoppingListsPage />
           ) : eventPlannerOpen ? (
             <EventPlannerPage />
+          ) : mealPlannerOpen ? (
+            <MealPlannerPage />
           ) : editing ? (
             <RecipeEditor
               recipe={editing}

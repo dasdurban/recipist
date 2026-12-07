@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "The Recipe App",
   "mainBinaryName": "recipist",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "identifier": "com.recipist.app",
   "build": {
     "frontendDist": "../dist",
@@ -14,10 +14,11 @@
     "windows": [
       {
         "title": "The Recipe App",
-        "width": 1180,
-        "height": 820,
+        "width": 1440,
+        "height": 940,
         "minWidth": 380,
         "minHeight": 560,
+        "center": true,
         "resizable": true,
         "fullscreen": false,
         "dragDropEnabled": false,
