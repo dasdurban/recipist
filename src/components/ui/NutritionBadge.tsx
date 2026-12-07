@@ -4,15 +4,25 @@ import type { NutritionEstimate } from '../../types'
 const RATING_STYLE: Record<NutritionEstimate['rating'], { label: string; classes: string }> = {
   excellent: { label: 'Very healthy', classes: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' },
   good: { label: 'Healthy', classes: 'bg-lime-100 text-lime-800 dark:bg-lime-950 dark:text-lime-300' },
-  fair: { label: 'Okay', classes: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' },
-  poor: { label: 'Indulgent', classes: 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300' },
+  fair: { label: 'OK', classes: 'bg-[#ffd800] text-[#4a3a00]' },
+  indulgent: { label: 'Indulgent', classes: 'bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300' },
+  unhealthy: { label: 'Unhealthy', classes: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300' },
+  poor: { label: 'Unhealthy', classes: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300' },
+}
+
+// School-bus yellow is too light for small text on white, so the score
+// inside the ring uses a deeper shade while the arc stays true yellow.
+const RATING_TEXT_COLOR: Partial<Record<NutritionEstimate['rating'], string>> = {
+  fair: '#8a6b00',
 }
 
 const RATING_COLOR: Record<NutritionEstimate['rating'], string> = {
   excellent: '#059669',
   good: '#65a30d',
-  fair: '#d97706',
-  poor: '#e11d48',
+  fair: '#ffd800',
+  indulgent: '#ea580c',
+  unhealthy: '#dc2626',
+  poor: '#dc2626',
 }
 
 /** A compact, colorful health indicator: a ring plus a label. */
@@ -28,6 +38,7 @@ export function HealthScore({
   if (!nutrition) return null
   const style = RATING_STYLE[nutrition.rating]
   const color = RATING_COLOR[nutrition.rating]
+  const textColor = RATING_TEXT_COLOR[nutrition.rating] ?? color
   const stroke = size >= 56 ? 6 : 4
   const r = (size - stroke) / 2
   const c = 2 * Math.PI * r
@@ -51,7 +62,7 @@ export function HealthScore({
         </svg>
         <div
           className="absolute inset-0 flex items-center justify-center font-bold"
-          style={{ fontSize: size * 0.3, color }}
+          style={{ fontSize: size * 0.3, color: textColor }}
         >
           {nutrition.score}
         </div>
@@ -59,7 +70,7 @@ export function HealthScore({
       {showLabel && (
         <div className="min-w-0">
           <span className={clsx('chip', style.classes)}>{style.label}</span>
-          <p className="text-xs text-content-muted mt-1">Health score out of 100</p>
+          <p className="text-xs text-content-muted mt-1">Health Index out of 100</p>
         </div>
       )}
     </div>

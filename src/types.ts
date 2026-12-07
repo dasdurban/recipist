@@ -55,7 +55,7 @@ export interface NutritionEstimate {
   total: number
   /** 0 (unhealthy) .. 100 (very healthy) */
   score: number
-  rating: 'excellent' | 'good' | 'fair' | 'poor'
+  rating: 'excellent' | 'good' | 'fair' | 'indulgent' | 'unhealthy' | 'poor'
   computedAt: number
 }
 
