@@ -222,18 +222,18 @@ const mealPlans = useApp((s) => s.mealPlans)
         ) : (
           <>
             <NavRow
-              label="All healthy recipes"
-              count={healthy}
-              active={activeCategoryId === HEALTHY_ID}
-              color={healthyColor(settings)}
-              onClick={selectHealthy}
-            />
-            <NavRow
               label="All vegetarian recipes"
               count={vegetarian}
               active={activeCategoryId === VEGETARIAN_ID}
               color={vegetarianColor(settings)}
               onClick={selectVegetarian}
+            />
+            <NavRow
+              label="All healthy recipes"
+              count={healthy}
+              active={activeCategoryId === HEALTHY_ID}
+              color={healthyColor(settings)}
+              onClick={selectHealthy}
             />
             <NavRow
               label="All recipes"
