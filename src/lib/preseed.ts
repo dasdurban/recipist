@@ -1,3 +1,4 @@
+import type { Table } from 'dexie'
 import type { BackupFile } from '../types'
 import { DEFAULT_SETTINGS, db } from '../db/database'
 
@@ -28,13 +29,12 @@ function isTauri(): boolean {
  * Returns true when the seed was applied.
  */
 export async function seedFromBundledBackup(): Promise<boolean> {
-  // Checked before reading on purpose: an install that has been used must not
-  // pay to read and parse a 6 MB seed on every launch just to throw it away.
-  const [existingCategories, existingRecipes] = await Promise.all([
-    db.categories.count(),
-    db.recipes.count(),
-  ])
-  if (existingCategories > 0 || existingRecipes > 0) return false
+  // One-time per database. A build that only shipped the starter categories
+  // left installs with content, and those would never see the library if we
+  // required an empty database. The marker also means a recipe deleted after
+  // the merge does not come back on the next launch.
+  const current = await db.settings.get('settings')
+  if (current?.librarySeededAt) return false
 
   let seed: Partial<BackupFile>
   try {
@@ -56,6 +56,46 @@ export async function seedFromBundledBackup(): Promise<boolean> {
   }
 
   if (!seed || !Array.isArray(seed.categories) || !Array.isArray(seed.recipes)) return false
+
+  // Only rows that are not there yet, so an upgrade never overwrites a recipe
+  // the person has since edited and never duplicates one they already have.
+  const [
+    categories,
+    recipes,
+    shoppingLists,
+    events,
+    eventRecipes,
+    eventShoppingItems,
+    eventIngredientChecks,
+    eventTodos,
+    recipeOrders,
+    mealPlans,
+    mealPlanEntries,
+    mealPlanShoppingItems,
+    mealPlanIngredientChecks,
+    mealPlanTodos,
+    mealPlanTemplates,
+    mealPlanTemplateEntries,
+    mealPlanTemplateTodos,
+  ] = await Promise.all([
+    missingRows(db.categories, seed.categories),
+    missingRows(db.recipes, seed.recipes),
+    missingRows(db.shoppingLists, seed.shoppingLists),
+    missingRows(db.events, seed.events),
+    missingRows(db.eventRecipes, seed.eventRecipes),
+    missingRows(db.eventShoppingItems, seed.eventShoppingItems),
+    missingRows(db.eventIngredientChecks, seed.eventIngredientChecks),
+    missingRows(db.eventTodos, seed.eventTodos),
+    missingRows(db.recipeOrders, seed.recipeOrders),
+    missingRows(db.mealPlans, seed.mealPlans),
+    missingRows(db.mealPlanEntries, seed.mealPlanEntries),
+    missingRows(db.mealPlanShoppingItems, seed.mealPlanShoppingItems),
+    missingRows(db.mealPlanIngredientChecks, seed.mealPlanIngredientChecks),
+    missingRows(db.mealPlanTodos, seed.mealPlanTodos),
+    missingRows(db.mealPlanTemplates, seed.mealPlanTemplates),
+    missingRows(db.mealPlanTemplateEntries, seed.mealPlanTemplateEntries),
+    missingRows(db.mealPlanTemplateTodos, seed.mealPlanTemplateTodos),
+  ])
 
   await db.transaction(
     'rw',
@@ -80,40 +120,55 @@ export async function seedFromBundledBackup(): Promise<boolean> {
       db.mealPlanTemplateTodos,
     ],
     async () => {
-      await db.categories.bulkPut(seed.categories ?? [])
-      await db.recipes.bulkPut(seed.recipes ?? [])
-      if (seed.shoppingLists?.length) await db.shoppingLists.bulkPut(seed.shoppingLists)
-      if (seed.events?.length) await db.events.bulkPut(seed.events)
-      if (seed.eventRecipes?.length) await db.eventRecipes.bulkPut(seed.eventRecipes)
-      if (seed.eventShoppingItems?.length) {
-        await db.eventShoppingItems.bulkPut(seed.eventShoppingItems)
+      if (categories.length) await db.categories.bulkPut(categories)
+      if (recipes.length) await db.recipes.bulkPut(recipes)
+      if (shoppingLists.length) await db.shoppingLists.bulkPut(shoppingLists)
+      if (events.length) await db.events.bulkPut(events)
+      if (eventRecipes.length) await db.eventRecipes.bulkPut(eventRecipes)
+      if (eventShoppingItems.length) await db.eventShoppingItems.bulkPut(eventShoppingItems)
+      if (eventIngredientChecks.length) {
+        await db.eventIngredientChecks.bulkPut(eventIngredientChecks)
       }
-      if (seed.eventIngredientChecks?.length) {
-        await db.eventIngredientChecks.bulkPut(seed.eventIngredientChecks)
+      if (eventTodos.length) await db.eventTodos.bulkPut(eventTodos)
+      if (recipeOrders.length) await db.recipeOrders.bulkPut(recipeOrders)
+      if (mealPlans.length) await db.mealPlans.bulkPut(mealPlans)
+      if (mealPlanEntries.length) await db.mealPlanEntries.bulkPut(mealPlanEntries)
+      if (mealPlanShoppingItems.length) {
+        await db.mealPlanShoppingItems.bulkPut(mealPlanShoppingItems)
       }
-      if (seed.eventTodos?.length) await db.eventTodos.bulkPut(seed.eventTodos)
-      if (seed.recipeOrders?.length) await db.recipeOrders.bulkPut(seed.recipeOrders)
-      if (seed.mealPlans?.length) await db.mealPlans.bulkPut(seed.mealPlans)
-      if (seed.mealPlanEntries?.length) await db.mealPlanEntries.bulkPut(seed.mealPlanEntries)
-      if (seed.mealPlanShoppingItems?.length) {
-        await db.mealPlanShoppingItems.bulkPut(seed.mealPlanShoppingItems)
+      if (mealPlanIngredientChecks.length) {
+        await db.mealPlanIngredientChecks.bulkPut(mealPlanIngredientChecks)
       }
-      if (seed.mealPlanIngredientChecks?.length) {
-        await db.mealPlanIngredientChecks.bulkPut(seed.mealPlanIngredientChecks)
+      if (mealPlanTodos.length) await db.mealPlanTodos.bulkPut(mealPlanTodos)
+      if (mealPlanTemplates.length) await db.mealPlanTemplates.bulkPut(mealPlanTemplates)
+      if (mealPlanTemplateEntries.length) {
+        await db.mealPlanTemplateEntries.bulkPut(mealPlanTemplateEntries)
       }
-      if (seed.mealPlanTodos?.length) await db.mealPlanTodos.bulkPut(seed.mealPlanTodos)
-      if (seed.mealPlanTemplates?.length) await db.mealPlanTemplates.bulkPut(seed.mealPlanTemplates)
-      if (seed.mealPlanTemplateEntries?.length) {
-        await db.mealPlanTemplateEntries.bulkPut(seed.mealPlanTemplateEntries)
+      if (mealPlanTemplateTodos.length) {
+        await db.mealPlanTemplateTodos.bulkPut(mealPlanTemplateTodos)
       }
-      if (seed.mealPlanTemplateTodos?.length) {
-        await db.mealPlanTemplateTodos.bulkPut(seed.mealPlanTemplateTodos)
-      }
-      if (seed.settings) {
-        await db.settings.put({ ...DEFAULT_SETTINGS, ...seed.settings, id: 'settings' })
-      }
+
+      // Keep the person's settings; the seed only supplies the library. Mark
+      // the merge even when every row already existed, so it runs once.
+      const latest = await db.settings.get('settings')
+      await db.settings.put({
+        ...DEFAULT_SETTINGS,
+        ...latest,
+        id: 'settings',
+        librarySeededAt: Date.now(),
+      })
     },
   )
 
   return true
+}
+
+/** Rows from the seed whose primary key is not in the table yet. */
+async function missingRows<T extends { id: string }>(
+  table: Table<T, string>,
+  rows: T[] | undefined,
+): Promise<T[]> {
+  if (!rows?.length) return []
+  const keys = new Set(await table.toCollection().primaryKeys())
+  return rows.filter((row) => !keys.has(row.id))
 }

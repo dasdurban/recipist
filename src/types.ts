@@ -332,6 +332,8 @@ export interface Settings {
   oauth: Partial<Record<'icloud' | 'onedrive' | 'googledrive' | 'dropbox', OAuthClientConfig>>
   autoSync: boolean
   lastSyncAt?: number
+  /** when the bundled recipe library was merged into this database (once) */
+  librarySeededAt?: number
 }
 
 export interface BackupFile {
