@@ -100,6 +100,11 @@ export function healthyColor(settings: Settings): string {
   return colorFor(settings.healthyColorName, settings.healthyColorSet)
 }
 
+/** Color of the virtual "All vegetarian recipes" view (its color lives in settings). */
+export function vegetarianColor(settings: Settings): string {
+  return colorFor(settings.vegetarianColorName, settings.vegetarianColorSet)
+}
+
 /** Returns true when text should be light (for contrast against `hex`). */
 export function prefersLightText(hex: string): boolean {
   const c = hex.replace('#', '')

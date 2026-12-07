@@ -20,7 +20,7 @@ import { TomatoLogo } from './components/TomatoLogo'
 import { seedIfEmpty, seedSampleRecipeIfEmpty } from './lib/seed'
 import { seedFromBundledBackup } from './lib/preseed'
 import { DEFAULT_SETTINGS } from './db/database'
-import { FAVORITES_ID, HEALTHY_ID } from './lib/nav'
+import { FAVORITES_ID, HEALTHY_ID, VEGETARIAN_ID } from './lib/nav'
 
 export default function App() {
   const ready = useApp((s) => s.ready)
@@ -347,8 +347,15 @@ export default function App() {
           ) : (
             <CategoryPage
               category={activeCategory}
-              favoritesOnly={activeCategoryId === FAVORITES_ID}
-              healthyOnly={activeCategoryId === HEALTHY_ID}
+              view={
+                activeCategoryId === FAVORITES_ID
+                  ? 'favorites'
+                  : activeCategoryId === HEALTHY_ID
+                    ? 'healthy'
+                    : activeCategoryId === VEGETARIAN_ID
+                      ? 'vegetarian'
+                      : undefined
+              }
               onEditCategory={
                 activeCategory
                   ? () => setCategoryDialog({ open: true, category: activeCategory.id })
@@ -360,7 +367,8 @@ export default function App() {
                   emptyRecipe(
                     activeCategoryId &&
                       activeCategoryId !== FAVORITES_ID &&
-                      activeCategoryId !== HEALTHY_ID
+                      activeCategoryId !== HEALTHY_ID &&
+                      activeCategoryId !== VEGETARIAN_ID
                       ? activeCategoryId
                       : categories[0]?.id ?? '',
                   ),
@@ -382,7 +390,9 @@ export default function App() {
         open={importOpen}
         initialUrl={importUrl}
         defaultCategoryId={
-          activeCategoryId === FAVORITES_ID || activeCategoryId === HEALTHY_ID
+          activeCategoryId === FAVORITES_ID ||
+          activeCategoryId === HEALTHY_ID ||
+          activeCategoryId === VEGETARIAN_ID
             ? null
             : activeCategoryId
         }

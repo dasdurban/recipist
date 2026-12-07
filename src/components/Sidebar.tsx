@@ -3,9 +3,10 @@ import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { ChevronRight, Heart, Plus, List, CalendarDays, GripVertical } from 'lucide-react'
 import clsx from 'clsx'
 import { useApp } from '../store/useApp'
-import { allRecipesColor, colorFor, favoritesColor, healthyColor } from '../lib/colors'
+import { allRecipesColor, colorFor, favoritesColor, healthyColor, vegetarianColor } from '../lib/colors'
 import { isHealthyRecipe } from '../lib/health'
-import { FAVORITES_ID, HEALTHY_ID } from '../lib/nav'
+import { isVegetarianRecipe } from '../lib/vegetarian'
+import { FAVORITES_ID, HEALTHY_ID, VEGETARIAN_ID } from '../lib/nav'
 import { TomatoLogo } from './TomatoLogo'
 
 /**
@@ -152,6 +153,7 @@ const mealPlans = useApp((s) => s.mealPlans)
 
   const favorites = recipes.filter((r) => r.favorite).length
   const healthy = recipes.filter(isHealthyRecipe).length
+  const vegetarian = recipes.filter(isVegetarianRecipe).length
 
   function goHome() {
     setFilter('')
@@ -166,6 +168,11 @@ const mealPlans = useApp((s) => s.mealPlans)
   function selectHealthy() {
     setFilter('')
     window.dispatchEvent(new CustomEvent('recipist:select-category', { detail: { id: HEALTHY_ID } }))
+  }
+
+  function selectVegetarian() {
+    setFilter('')
+    window.dispatchEvent(new CustomEvent('recipist:select-category', { detail: { id: VEGETARIAN_ID } }))
   }
 
   function selectCategory(id: string) {
@@ -220,6 +227,13 @@ const mealPlans = useApp((s) => s.mealPlans)
               active={activeCategoryId === HEALTHY_ID}
               color={healthyColor(settings)}
               onClick={selectHealthy}
+            />
+            <NavRow
+              label="All vegetarian recipes"
+              count={vegetarian}
+              active={activeCategoryId === VEGETARIAN_ID}
+              color={vegetarianColor(settings)}
+              onClick={selectVegetarian}
             />
             <NavRow
               label="All recipes"

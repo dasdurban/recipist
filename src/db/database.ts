@@ -167,6 +167,8 @@ export const DEFAULT_SETTINGS: Settings = {
   favoritesColorSet: 'vivid',
   healthyColorName: 'green',
   healthyColorSet: 'vivid',
+  vegetarianColorName: 'turquoise',
+  vegetarianColorSet: 'vivid',
   plannerColorName: 'purple',
   plannerColorSet: 'vivid',
   mealPlannerColorName: 'blue',

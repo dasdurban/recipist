@@ -23,6 +23,9 @@ export const FAVORITES_VIEW = 'favorites'
 /** The view id used by the "All healthy recipes" grid. */
 export const HEALTHY_VIEW = 'healthy'
 
+/** The view id used by the "All vegetarian recipes" grid. */
+export const VEGETARIAN_VIEW = 'vegetarian'
+
 /** How far apart newly appended positions are placed when there is no neighbour. */
 const STEP = 1000
 

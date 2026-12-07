@@ -307,6 +307,9 @@ export interface Settings {
   /** color of the built-in "All healthy recipes" view (not a real category) */
   healthyColorName: ColorName
   healthyColorSet: ColorSet
+  /** color of the built-in "All vegetarian recipes" view (not a real category) */
+  vegetarianColorName: ColorName
+  vegetarianColorSet: ColorSet
   /** color of the Event planner title box */
   plannerColorName: ColorName
   plannerColorSet: ColorSet

@@ -10,12 +10,15 @@ import {
   favoritesColor,
   healthyColor,
   prefersLightText,
+  vegetarianColor,
 } from '../lib/colors'
 import { isHealthyRecipe } from '../lib/health'
+import { isVegetarianRecipe } from '../lib/vegetarian'
 import {
   ALL_RECIPES_VIEW,
   FAVORITES_VIEW,
   HEALTHY_VIEW,
+  VEGETARIAN_VIEW,
   sortRecipesForView,
 } from '../lib/recipeOrder'
 import { ColorPicker } from './ui/ColorPicker'
@@ -25,19 +28,20 @@ import { RecipeCard } from './RecipeCard'
 /** Grid of every recipe inside the selected category (a category's top level). */
 export function CategoryPage({
   category,
-  favoritesOnly,
-  healthyOnly,
+  view,
   onEditCategory,
   onNewRecipe,
   onImport,
 }: {
   category: Category | null
-  favoritesOnly?: boolean
-  healthyOnly?: boolean
+  view?: 'favorites' | 'healthy' | 'vegetarian'
   onEditCategory?: () => void
   onNewRecipe: () => void
   onImport: () => void
 }) {
+  const favoritesOnly = view === 'favorites'
+  const healthyOnly = view === 'healthy'
+  const vegetarianOnly = view === 'vegetarian'
   const recipes = useApp((s) => s.recipes)
   const recipeOrders = useApp((s) => s.recipeOrders)
   const reorderRecipes = useApp((s) => s.reorderRecipes)
@@ -66,23 +70,27 @@ export function CategoryPage({
     ? FAVORITES_VIEW
     : healthyOnly
       ? HEALTHY_VIEW
-      : category
-        ? category.id
-        : ALL_RECIPES_VIEW
+      : vegetarianOnly
+        ? VEGETARIAN_VIEW
+        : category
+          ? category.id
+          : ALL_RECIPES_VIEW
 
   useEffect(() => {
     setQuery('')
     setColorOpen(false)
-  }, [category?.id, favoritesOnly, healthyOnly])
+  }, [category?.id, favoritesOnly, healthyOnly, vegetarianOnly])
 
   /** "All recipes", "Favorites" and "All healthy recipes" are virtual views, not
    * categories, so their color is a setting the user can change right here. */
-  const virtual = favoritesOnly || healthyOnly || !category
+  const virtual = favoritesOnly || healthyOnly || vegetarianOnly || !category
   const hex = favoritesOnly
     ? favoritesColor(settings)
     : healthyOnly
       ? healthyColor(settings)
-      : category
+      : vegetarianOnly
+        ? vegetarianColor(settings)
+        : category
         ? colorFor(category.colorName, category.colorSet)
         : allRecipesColor(settings)
 
@@ -91,14 +99,18 @@ export function CategoryPage({
     ? 'Favorites'
     : healthyOnly
       ? 'All healthy recipes'
-      : 'All recipes'
+      : vegetarianOnly
+        ? 'All vegetarian recipes'
+        : 'All recipes'
 
   const shown = useMemo(() => {
     const inCategory = favoritesOnly
       ? recipes.filter((r) => r.favorite)
       : healthyOnly
         ? recipes.filter(isHealthyRecipe)
-        : category
+        : vegetarianOnly
+          ? recipes.filter(isVegetarianRecipe)
+          : category
           ? recipes.filter((r) => r.categoryIds.includes(category.id))
           : recipes
     const q = query.trim().toLowerCase()
@@ -122,7 +134,17 @@ export function CategoryPage({
       const recipe = byId.get(id)
       return recipe ? [recipe] : []
     })
-  }, [recipes, recipeOrders, viewId, category, favoritesOnly, healthyOnly, query, previewIds])
+  }, [
+    recipes,
+    recipeOrders,
+    viewId,
+    category,
+    favoritesOnly,
+    healthyOnly,
+    vegetarianOnly,
+    query,
+    previewIds,
+  ])
 
   const hasCustomOrder = useMemo(
     () => recipeOrders.some((order) => order.viewId === viewId),
@@ -381,9 +403,11 @@ export function CategoryPage({
                 ? '★ Favorites'
                 : healthyOnly
                   ? 'All healthy recipes'
-                  : category
-                    ? category.name
-                    : 'All recipes'}
+                  : vegetarianOnly
+                    ? 'All vegetarian recipes'
+                    : category
+                      ? category.name
+                      : 'All recipes'}
             </h2>
             <p className="text-sm text-content-muted">
               {shown.length} {shown.length === 1 ? 'recipe' : 'recipes'}
@@ -475,14 +499,18 @@ export function CategoryPage({
               ? 'No favorites yet'
               : healthyOnly
                 ? 'No healthy recipes yet'
-                : 'Nothing here yet'}
+                : vegetarianOnly
+                  ? 'No vegetarian recipes yet'
+                  : 'Nothing here yet'}
           </h3>
           <p className="text-sm text-content-muted mt-1 mb-5">
             {favoritesOnly
               ? 'Tap the heart on a recipe to save it here.'
               : healthyOnly
                 ? 'Recipes that score 60 or higher on the health index appear here automatically.'
-                : 'Add a recipe by hand, paste a link, or scan a photo.'}
+                : vegetarianOnly
+                  ? 'Recipes with no meat, fish or meat stock in their ingredients appear here automatically.'
+                  : 'Add a recipe by hand, paste a link, or scan a photo.'}
           </p>
           <div className="flex justify-center gap-2">
             <button className="btn-soft" onClick={onImport}>
@@ -649,14 +677,18 @@ export function CategoryPage({
                 ? settings.favoritesColorSet
                 : healthyOnly
                   ? settings.healthyColorSet
-                  : settings.allRecipesColorSet
+                  : vegetarianOnly
+                    ? settings.vegetarianColorSet
+                    : settings.allRecipesColorSet
             }
             colorName={
               favoritesOnly
                 ? settings.favoritesColorName
                 : healthyOnly
                   ? settings.healthyColorName
-                  : settings.allRecipesColorName
+                  : vegetarianOnly
+                    ? settings.vegetarianColorName
+                    : settings.allRecipesColorName
             }
             onChange={(next) =>
               updateSettings(
@@ -664,7 +696,9 @@ export function CategoryPage({
                   ? { favoritesColorName: next.colorName, favoritesColorSet: next.colorSet }
                   : healthyOnly
                     ? { healthyColorName: next.colorName, healthyColorSet: next.colorSet }
-                    : { allRecipesColorName: next.colorName, allRecipesColorSet: next.colorSet },
+                    : vegetarianOnly
+                      ? { vegetarianColorName: next.colorName, vegetarianColorSet: next.colorSet }
+                      : { allRecipesColorName: next.colorName, allRecipesColorSet: next.colorSet },
               )
             }
           />
